@@ -29,6 +29,8 @@ Signed-off-by: lichenggang <lichenggang@uniontech.com>
  1 file changed, 15 insertions(+)
 
 diff --git a/quirks/50-system-lenovo.quirks b/quirks/50-system-lenovo.quirks
+--- a/quirks/50-system-lenovo.quirks
++++ b/quirks/50-system-lenovo.quirks
 @@ -446,3 +446,18 @@
  MatchName=ELAN0676:00 04F3:3195 Touchpad
  MatchDMIModalias=dmi:*:svnLENOVO:*:pvrThinkPadP14sGen6:*
