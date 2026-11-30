@@ -27,6 +27,8 @@ Signed-off-by: lichenggang <lichenggang@uniontech.com>
 
 diff --git a/quirks/50-system-lenovo.quirks b/quirks/50-system-lenovo.quirks
 index c7826f8..aba8ac6 100644
+--- a/quirks/50-system-lenovo.quirks
++++ b/quirks/50-system-lenovo.quirks
 @@ -382,18 +382,18 @@
  MatchDMIModalias=dmi:*svnLENOVO:*
  AttrKeyboardIntegration=internal
