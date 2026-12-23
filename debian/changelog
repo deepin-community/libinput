@@ -17,6 +17,12 @@ libinput (1.28.1-1+deb13u1deepin3) unstable; urgency=medium
     Laptop 13 Pro haptic touchpad.
   * Match the ThinkBook G8+ pressure pads by family instead of platform
     suffix, so the AGP variants are covered as well.
+  * Fix AttrTouchpadHysteresis=0 so it permanently disables touchpad
+    hysteresis (wobble detection can no longer re-enable it), wire the
+    new quirk into libinput quirks list, and add upstream documentation
+    and tests.
+  * Display INPUT_PROP_PRESSUREPAD by name on libevdev < 1.13.6 instead
+    of (null).
 
  -- lichenggang <lichenggang@uniontech.com>  Fri, 27 Nov 2026 18:02:11 +0800
 
