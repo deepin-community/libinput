@@ -32,14 +32,24 @@ quirk stays valid for this version, and the existing quirks that use it
 (e.g. Lenovo ThinkBook G6+/G7+, HONOR MagicBook Art 14) must keep
 working.
 
+libevdev_property_get_name() has the same gap in libevdev < 1.13.6: it
+returns NULL for INPUT_PROP_PRESSUREPAD, so the quirks debug log and
+`libinput quirks list` printed "(null)" for this property. Add
+input_prop_get_name() with the same name fallback and use it at the
+three call sites (evdev.c, tools/shared.c, tools/libinput-record.c).
+
 Forwarded: not-needed (backport of 7621edab + db6a0466)
 Signed-off-by: lichenggang <lichenggang@uniontech.com>
 ---
- include/linux/freebsd/input-event-codes.h | 1 +
- include/linux/linux/input-event-codes.h   | 1 +
- src/evdev-mt-touchpad.c                   | 3 ++-
- src/util-prop-parsers.c                   | 10 ++++++++--
- 4 files changed, 12 insertions(+), 3 deletions(-)
+ include/linux/freebsd/input-event-codes.h |  1 +
+ include/linux/linux/input-event-codes.h   |  1 +
+ src/evdev-mt-touchpad.c                   |  3 ++-
+ src/evdev.c                               |  2 +-
+ src/util-prop-parsers.c                   | 22 ++++++++++++++++++++--
+ src/util-prop-parsers.h                   |  1 +
+ tools/libinput-record.c                   |  3 ++-
+ tools/shared.c                            |  3 ++-
+ 8 files changed, 30 insertions(+), 6 deletions(-)
 
 diff --git a/include/linux/freebsd/input-event-codes.h b/include/linux/freebsd/input-event-codes.h
 index 0c2e27d..37f8e48 100644
@@ -79,8 +89,21 @@ index 909e8f0..14dcbc4 100644
  	    evdev_device_has_model_quirk(device, QUIRK_MODEL_PRESSURE_PAD)) {
  		libevdev_disable_event_code(device->evdev, EV_ABS, ABS_MT_PRESSURE);
  		libevdev_disable_event_code(device->evdev, EV_ABS, ABS_PRESSURE);
+diff --git a/src/evdev.c b/src/evdev.c
+index 39c3720..52a0d09 100644
+--- a/src/evdev.c
++++ b/src/evdev.c
+@@ -2321,7 +2321,7 @@ evdev_pre_configure_model_quirks(struct evdev_device *device)
+ 			evdev_log_debug(device,
+ 					"quirks: %s %s (%#x)\n",
+ 					enable ? "enabling" : "disabling",
+-					libevdev_property_get_name(p),
++					input_prop_get_name(p),
+ 					p);
+ 		}
+ 	}
 diff --git a/src/util-prop-parsers.c b/src/util-prop-parsers.c
-index fc829e9..084cf4a 100644
+index fc829e9..5be83a0 100644
 --- a/src/util-prop-parsers.c
 +++ b/src/util-prop-parsers.c
 @@ -465,8 +465,14 @@ parse_input_prop_property(const char *prop, struct input_prop *props_out, size_t
@@ -100,3 +123,76 @@ index fc829e9..084cf4a 100644
  			prop = (unsigned int)val;
  		}
  		props[idx].prop = prop;
+@@ -482,6 +488,18 @@ out:
+ 	return rc;
+ }
+ 
++const char *
++input_prop_get_name(unsigned int prop)
++{
++	const char *name = libevdev_property_get_name(prop);
++
++	/* Remove once we require libevdev 1.13.6 */
++	if (!name && prop == INPUT_PROP_PRESSUREPAD)
++		name = "INPUT_PROP_PRESSUREPAD";
++
++	return name;
++}
++
+ /**
+  * Parse the property value for the EVDEV_ABS_00 properties. Spec is
+  *  EVDEV_ABS_00=min:max:res:fuzz:flat
+diff --git a/src/util-prop-parsers.h b/src/util-prop-parsers.h
+index 81b2049..59a0eaa 100644
+--- a/src/util-prop-parsers.h
++++ b/src/util-prop-parsers.h
+@@ -45,6 +45,7 @@ bool parse_boolean_property(const char *prop, bool *b);
+ #define EVENT_CODE_UNDEFINED 0xffff
+ bool parse_evcode_property(const char *prop, struct input_event *events, size_t *nevents);
+ bool parse_input_prop_property(const char *prop, struct input_prop *props_out, size_t *nprops);
++const char *input_prop_get_name(unsigned int prop);
+ 
+ enum tpkbcombo_layout {
+ 	TPKBCOMBO_LAYOUT_UNKNOWN,
+diff --git a/tools/libinput-record.c b/tools/libinput-record.c
+index bff33e7..62c8846 100644
+--- a/tools/libinput-record.c
++++ b/tools/libinput-record.c
+@@ -53,6 +53,7 @@
+ #include "util-time.h"
+ #include "util-input-event.h"
+ #include "util-macros.h"
++#include "util-prop-parsers.h"
+ #include "util-strings.h"
+ 
+ static const int FILE_VERSION_NUMBER = 1;
+@@ -1555,7 +1556,7 @@ print_description(FILE *fp, struct libevdev *dev)
+ 				I_EVDEV,
+ 				"#    Property %d (%s)\n",
+ 				prop,
+-				libevdev_property_get_name(prop));
++				input_prop_get_name(prop));
+ 		}
+ 	}
+ }
+diff --git a/tools/shared.c b/tools/shared.c
+index fe92480..bdb168e 100644
+--- a/tools/shared.c
++++ b/tools/shared.c
+@@ -42,6 +42,7 @@
+ #include "libinput.h"
+ #include "shared.h"
+ #include "util-macros.h"
++#include "util-prop-parsers.h"
+ #include "util-strings.h"
+ 
+ static uint32_t dispatch_counter = 0;
+@@ -854,7 +855,7 @@ sprintf_input_props(char *buf, size_t sz, struct quirks *quirks, enum quirk q)
+ 		unsigned int prop = t->tuples[i].first;
+ 		bool enable = t->tuples[i].second;
+ 
+-		const char *name = libevdev_property_get_name(prop);
++		const char *name = input_prop_get_name(prop);
+ 
+ 		printed = snprintf(buf + off, sz - off, "%c%s;", enable ? '+' : '-', name);
+ 		assert(printed != -1);
